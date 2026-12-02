@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_140100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_100003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "dblink"
   enable_extension "pg_catalog.plpgsql"
@@ -18,6 +18,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_140100) do
   enable_extension "pg_trgm"
   enable_extension "pgcrypto"
   enable_extension "unaccent"
+
+  # Custom types defined in this database.
+  # Note that some types may not work with other database engines. Be careful if changing database.
+  create_enum "user_account_status", ["unconfirmed", "active", "disabled"]
+  create_enum "user_coffee_management", ["off", "on", "suspended"]
+  create_enum "user_subscription_status", ["trialing", "active", "canceling", "past_due", "paused", "ended"]
 
   create_table "action_text_rich_texts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "name", null: false
@@ -379,7 +385,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_140100) do
     t.string "temperature_unit"
     t.jsonb "shot_metadata_fields"
     t.jsonb "unsubscribed_from"
-    t.boolean "coffee_management_enabled", default: false, null: false
     t.string "date_format"
     t.string "lemon_squeezy_customer_id"
     t.jsonb "communication"
@@ -389,13 +394,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_140100) do
     t.boolean "unified_chart", default: false, null: false
     t.boolean "journal_enabled", default: false, null: false
     t.jsonb "journal_columns"
-    t.datetime "disabled_at"
     t.datetime "confirmed_at"
     t.boolean "oidc_provisioned", default: false, null: false
     t.boolean "upstream_push_enabled", default: false, null: false
     t.string "upstream_api_token"
     t.string "upstream_base_url", default: "https://visualizer.coffee"
     t.datetime "upstream_push_checked_at"
+    t.enum "account_status", default: "unconfirmed", null: false, enum_type: "user_account_status"
+    t.enum "coffee_management", default: "off", null: false, enum_type: "user_coffee_management"
+    t.enum "subscription_status", enum_type: "user_subscription_status"
     t.index ["creem_customer_id"], name: "index_users_on_creem_customer_id", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["lemon_squeezy_customer_id"], name: "index_users_on_lemon_squeezy_customer_id", unique: true

@@ -62,7 +62,7 @@ class UserTest < ActiveSupport::TestCase
   end
 
   test "self-hosted mode unlocks premium features without a subscription" do
-    user = create(:user, premium_expires_at: nil, supporter: false, coffee_management_enabled: false, journal_enabled: false)
+    user = create(:user, premium_expires_at: nil, supporter: false, coffee_management: "off", journal_enabled: false)
 
     previous = ENV["VISUALIZER_SELF_HOSTED"]
     ENV["VISUALIZER_SELF_HOSTED"] = "true"
@@ -118,7 +118,7 @@ class UserTest < ActiveSupport::TestCase
     assert other.reload.admin?
 
     assert_not other.disable!
-    assert_nil other.reload.disabled_at
+    assert other.reload.active?
 
     assert_raises(User::LastAdminError) { other.destroy_unless_last_admin! }
     assert User.exists?(other.id)

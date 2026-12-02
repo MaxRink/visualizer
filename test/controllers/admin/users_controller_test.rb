@@ -94,7 +94,7 @@ class Admin::UsersControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to admin_users_url
     assert @admin.reload.admin?
-    assert_nil @admin.disabled_at
+    assert @admin.active?
   end
 
   test "refuses to delete the last admin" do

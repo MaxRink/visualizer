@@ -52,7 +52,7 @@ class OmniauthCallbacksController < ApplicationController
         request_oidc_link_confirmation(existing_user, subject, email, raw_info)
       elsif oidc_invited?(raw_info)
         User.transaction do
-          user = User.create!(email:, password: SecureRandom.base58(32), confirmed_at: Time.current, oidc_provisioned: true)
+          user = User.create!(email:, password: SecureRandom.base58(32), confirmed_at: Time.current, account_status: "active", oidc_provisioned: true)
           identity = user.identities.create!(provider: "homelab_oidc", uid: subject, blob: auth)
           apply_oidc_admin_role(user, identity, raw_info)
           start_new_session_for(user)
@@ -97,7 +97,7 @@ class OmniauthCallbacksController < ApplicationController
   # to an account, the owner must confirm a short-lived link sent to that
   # address (a signed-in user links through the session branch above instead).
   def request_oidc_link_confirmation(user, subject, email, raw_info)
-    return oidc_failure("Confirm your email address first, then link OpenID Connect.") unless user.confirmed?
+    return oidc_failure("Confirm your email address first, then link OpenID Connect.") if user.unconfirmed?
 
     token = Rails.application.message_verifier(:oidc_link).generate(
       {

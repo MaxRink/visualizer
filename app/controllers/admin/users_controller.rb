@@ -39,7 +39,7 @@ module Admin
     end
 
     def enable
-      @user.update!(disabled_at: nil)
+      @user.enable
       audit("user.enable", @user)
       redirect_to admin_users_path, notice: "#{@user.email} is enabled."
     end

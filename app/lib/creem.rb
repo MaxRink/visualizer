@@ -15,19 +15,19 @@ class Creem
   BASE_URL = "https://#{Rails.env.local? ? 'test-' : ''}api.creem.io/v1".freeze
 
   def self.api_key
-    ENV["CREEM_API_KEY"].presence || Rails.application.credentials.dig(:creem, :api_key).presence
+    ENV["CREEM_API_KEY"].presence || Rails.application.credentials.creem&.api_key.presence
   end
 
   def self.webhook_secret
-    ENV["CREEM_WEBHOOK_SECRET"].presence || Rails.application.credentials.dig(:creem, :webhook_secret).presence
+    ENV["CREEM_WEBHOOK_SECRET"].presence || Rails.application.credentials.creem&.webhook_secret.presence
   end
 
   def self.product_id
-    ENV["CREEM_PRODUCT_ID"].presence || Rails.application.credentials.dig(:creem, :product_id).presence
+    ENV["CREEM_PRODUCT_ID"].presence || Rails.application.credentials.creem&.product_id.presence
   end
 
   def self.product_id_trial
-    ENV["CREEM_PRODUCT_ID_TRIAL"].presence || Rails.application.credentials.dig(:creem, :product_id_trial).presence
+    ENV["CREEM_PRODUCT_ID_TRIAL"].presence || Rails.application.credentials.creem&.product_id_trial.presence
   end
 
   def self.configured?

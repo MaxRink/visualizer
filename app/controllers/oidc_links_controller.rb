@@ -13,7 +13,7 @@ class OidcLinksController < ApplicationController
     user = User.find_by(id: payload["user_id"])
     return oidc_link_failure if user.blank?
     return oidc_link_failure if payload["sub"].to_s.blank?
-    return oidc_link_failure("Confirm your email address first, then link OpenID Connect.") unless user.confirmed?
+    return oidc_link_failure("Confirm your email address first, then link OpenID Connect.") if user.unconfirmed?
     return oidc_link_failure("That account has been disabled.") if user.disabled?
 
     identity = Identity.find_by(provider: "homelab_oidc", uid: payload["sub"].to_s)

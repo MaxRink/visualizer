@@ -36,6 +36,13 @@ class User < ApplicationRecord
     attachable.variant :thumb, resize_to_limit: [96, 96], format: :jpeg, saver: {strip: true}
   end
 
+  enum :account_status, %w[unconfirmed active disabled].index_with(&:itself), validate: true
+
+  enum :subscription_status, %w[trialing active canceling past_due paused ended].index_with(&:itself), prefix: :subscription, validate: {allow_nil: true}
+  enum :coffee_management, %w[off on suspended].index_with(&:itself), prefix: true, validate: true
+
+  validates :account_status, transition: {allowed: User::Account::TRANSITIONS}
+  validates :coffee_management, transition: {allowed: User::Subscription::COFFEE_MANAGEMENT_TRANSITIONS}
   validates :email, presence: true, uniqueness: true, format: {with: /\A.*@.*\z/, message: "must be valid"}
   validate :email_domain_must_receive_mail, on: :create, if: -> { Rails.env.production? }
   validates :password, length: {minimum: 8}, if: :password_digest_changed?
@@ -48,11 +55,15 @@ class User < ApplicationRecord
   before_validation :set_default_unsubscribed_from, on: :create
   before_validation :make_private, if: :disabled?
   after_update_commit :reflect_public_to_shots, if: -> { saved_change_to_public? }
-  after_update_commit :update_coffee_management, if: -> { saved_change_to_coffee_management_enabled? }
+  after_update_commit :update_coffee_management, if: :saved_change_to_coffee_management?
+  after_update_commit :resume_premium_features, if: :premium_regained?
   after_update_commit :update_date_format_on_shots, if: -> { coffee_management_enabled? && saved_change_to_date_format? }
 
   generates_token_for :unsubscribe
-  generates_token_for :email_confirmation, expires_in: 7.days
+  generates_token_for :email_confirmation, expires_in: User::Account::CONFIRMATION_WINDOW
+
+  delegate :confirm, :disable, :enable, to: :account
+  delegate :can_manage_premium?, to: :subscription
 
   scope :visible, -> { where(public: true) }
   scope :visible_or_id, ->(id) { id ? where(public: true).or(where(id:)) : where(public: true) }
@@ -104,16 +115,18 @@ class User < ApplicationRecord
     super if premium?
   end
 
-  def disabled?
-    disabled_at.present?
+  def account
+    User::Account.new(self)
   end
 
-  def confirmed?
-    confirmed_at.present?
+  def subscription
+    User::Subscription.new(self)
   end
 
-  def confirm
-    update!(confirmed_at: Time.current, disabled_at: nil) unless confirmed?
+  # Self-hosted installs have no billing provider, so every user gets the
+  # premium features. Billing state itself stays in User::Subscription.
+  def premium?
+    self_hosted? || subscription.premium?
   end
 
   # OIDC-provisioned accounts carry a random password nobody knows; treat it as
@@ -152,7 +165,7 @@ class User < ApplicationRecord
       if admins.include?(id) && admins.size == 1
         false
       else
-        update!(disabled_at: Time.current)
+        disable
         true
       end
     end
@@ -166,12 +179,6 @@ class User < ApplicationRecord
     end
   end
 
-  def premium?
-    return true if ENV["VISUALIZER_SELF_HOSTED"] == "true"
-
-    premium_expires_at&.future? || supporter
-  end
-
   def has_airtable?
     premium? && identities.by_provider(:airtable).exists?
   end
@@ -181,7 +188,7 @@ class User < ApplicationRecord
   end
 
   def coffee_management_enabled?
-    premium? && (self_hosted? || coffee_management_enabled)
+    premium? && (self_hosted? || coffee_management_on?)
   end
 
   def journal_enabled?
@@ -192,10 +199,6 @@ class User < ApplicationRecord
   # an inference endpoint offers them to every user, like the premium features.
   def grind_suggestions?
     admin? || (self_hosted? && SystemOne.configured?)
-  end
-
-  def can_manage_premium?
-    creem_customer_id.present? || lemon_squeezy_customer_id.present?
   end
 
   def upstream_configured?
@@ -304,6 +307,20 @@ class User < ApplicationRecord
     CoffeeManagementUpdateJob.perform_later(self)
   end
 
+  # subscription.premium?, not premium?: the self-hosted override would make
+  # every save look like regained premium and re-run the relink job.
+  def premium_regained?
+    subscription.premium? && !(premium_expires_at_before_last_save&.future? || supporter_before_last_save)
+  end
+
+  def resume_premium_features
+    if coffee_management_suspended?
+      subscription.resume
+    elsif coffee_management_on? && !saved_change_to_coffee_management?
+      update_coffee_management
+    end
+  end
+
   def update_date_format_on_shots
     CoffeeBag.refresh_shot_values_later_bulk(coffee_bags.select(:id))
   end
@@ -315,16 +332,16 @@ end
 # Database name: primary
 #
 #  id                         :uuid             not null, primary key
+#  account_status             :enum             default("unconfirmed"), not null
 #  admin                      :boolean          default(FALSE), not null
 #  beta                       :boolean          default(FALSE), not null
 #  chart_settings             :jsonb
 #  coffee_bag_metadata_fields :jsonb
-#  coffee_management_enabled  :boolean          default(FALSE), not null
+#  coffee_management          :enum             default("off"), not null
 #  communication              :jsonb
 #  confirmed_at               :datetime
 #  date_format                :string
 #  developer                  :boolean          default(FALSE), not null
-#  disabled_at                :datetime
 #  email                      :string           default(""), not null
 #  github                     :string
 #  hide_shot_times            :boolean          default(FALSE), not null
@@ -339,6 +356,7 @@ end
 #  shot_metadata_fields       :jsonb
 #  skin                       :string
 #  slug                       :string
+#  subscription_status        :enum
 #  supporter                  :boolean          default(FALSE), not null
 #  temperature_unit           :string
 #  timezone                   :string

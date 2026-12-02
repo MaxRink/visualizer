@@ -65,7 +65,8 @@ class OmniauthCallbacksControllerTest < ActionDispatch::IntegrationTest
     end
 
     user = User.find_by!(email: "new@example.test")
-    assert user.confirmed?
+    assert user.active?
+    assert_not_nil user.confirmed_at
     assert_redirected_to shots_url
     assert_equal user.id, Session.order(:created_at).last.user_id
   end

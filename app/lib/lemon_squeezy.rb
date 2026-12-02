@@ -6,11 +6,11 @@ class LemonSqueezy
   class NotConfigured < StandardError; end
 
   def self.api_key
-    ENV["LEMON_SQUEEZY_API_KEY"].presence || Rails.application.credentials.dig(:lemon_squeezy, :api_key).presence
+    ENV["LEMON_SQUEEZY_API_KEY"].presence || Rails.application.credentials.lemon_squeezy&.api_key.presence
   end
 
   def self.webhook_secret
-    ENV["LEMON_SQUEEZY_WEBHOOK_SECRET"].presence || Rails.application.credentials.dig(:lemon_squeezy, :webhook_secret).presence
+    ENV["LEMON_SQUEEZY_WEBHOOK_SECRET"].presence || Rails.application.credentials.lemon_squeezy&.webhook_secret.presence
   end
 
   def self.configured?
