@@ -26,10 +26,10 @@ class PremiumController < ApplicationController
   end
 
   def create
-    return redirect_to premium_index_path, alert: "Billing is not configured on this instance." unless Creem.configured?
-
     if Current.user.premium_expires_at&.future?
       redirect_to manage_premium_index_path
+    elsif !Creem.configured?
+      redirect_to premium_index_path, alert: "Billing is not configured on this instance."
     else
       product_id = Current.user.subscription.trial_eligible? ? Creem.product_id_trial : Creem.product_id
       data = {
