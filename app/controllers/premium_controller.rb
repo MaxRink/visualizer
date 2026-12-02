@@ -31,7 +31,7 @@ class PremiumController < ApplicationController
     if Current.user.premium_expires_at&.future?
       redirect_to manage_premium_index_path
     else
-      product_id = Current.user.premium_expires_at.present? ? Creem.product_id : Creem.product_id_trial
+      product_id = Current.user.subscription.trial_eligible? ? Creem.product_id_trial : Creem.product_id
       data = {
         product_id:,
         success_url: success_premium_index_url,

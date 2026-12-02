@@ -6,16 +6,21 @@ class ConfirmationsController < ApplicationController
 
   def show
     user = User.find_by_token_for(:email_confirmation, params[:token])
-    if user
-      user.confirm
+    if user&.confirm
       redirect_to default_path, notice: "Email confirmed. Welcome to Visualizer!"
+    elsif user
+      redirect_to default_path
     else
       redirect_to default_path, alert: "Confirmation link is invalid or has expired."
     end
   end
 
   def create
-    ConfirmationsMailer.confirm(Current.user).deliver_later
-    redirect_to root_url, notice: "Confirmation email sent. Check your inbox."
+    if Current.user.unconfirmed?
+      ConfirmationsMailer.confirm(Current.user).deliver_later
+      redirect_to root_url, notice: "Confirmation email sent. Check your inbox."
+    else
+      redirect_to root_url, notice: "Your email is already confirmed."
+    end
   end
 end

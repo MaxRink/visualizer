@@ -94,12 +94,12 @@ Rails.application.routes.draw do
 
   resources :coffee_bags, except: [:show] do
     resource :grind_suggestion, only: :create, module: :coffee_bags
+    scope module: :coffee_bags do
+      resource :archive, only: %i[create destroy]
+      resource :freezer, only: %i[create destroy]
+    end
     member do
       delete :remove_image
-      post :archive
-      post :restore
-      post :freeze
-      post :defrost
       post :duplicate
     end
     collection do

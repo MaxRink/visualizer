@@ -7,20 +7,21 @@ FactoryBot.define do
     beta { false }
     supporter { false }
     developer { false }
-    coffee_management_enabled { false }
     unified_chart { false }
     confirmed_at { Time.current }
+    account_status { "active" }
 
     trait :admin do
       admin { true }
     end
 
     trait :disabled do
-      disabled_at { Time.current }
+      account_status { "disabled" }
     end
 
     trait :unconfirmed do
       confirmed_at { nil }
+      account_status { "unconfirmed" }
     end
 
     trait :public do
@@ -34,7 +35,7 @@ FactoryBot.define do
 
     trait :with_coffee_management do
       premium
-      coffee_management_enabled { true }
+      coffee_management { "on" }
     end
 
     trait :with_shot_metadata do

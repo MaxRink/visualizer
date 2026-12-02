@@ -42,15 +42,23 @@ class SelfHostedFeaturesTest < ActiveJob::TestCase
   end
 
   test "billing follow-up jobs do nothing when self-hosted" do
-    user = create(:user, premium_expires_at: 4.days.ago, coffee_management_enabled: true)
+    user = create(:user, premium_expires_at: 20.days.ago, coffee_management: "on")
 
     with_env("VISUALIZER_SELF_HOSTED" => "true") do
       assert_no_enqueued_jobs(only: ActionMailer::MailDeliveryJob) { PremiumFeedbackJob.perform_now }
-      DisableExpiredPremiumCoffeeManagementJob.perform_now
+      PremiumLapseJob.perform_now
     end
 
     assert_equal [], user.reload.communication
-    assert user.coffee_management_enabled
+    assert user.coffee_management_on?
+  end
+
+  test "saving a self-hosted user does not count as regained premium" do
+    user = create(:user, coffee_management: "on")
+
+    with_env("VISUALIZER_SELF_HOSTED" => "true") do
+      assert_no_enqueued_jobs(only: CoffeeManagementUpdateJob) { user.update!(name: "Renamed") }
+    end
   end
 
   test "turbo broadcast queue names are strings for OpenTelemetry" do
